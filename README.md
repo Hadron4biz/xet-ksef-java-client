@@ -9,6 +9,10 @@ Klient korzysta z oficjalnego SDK Ministerstwa Finansów
 ([CIRFMF/ksef-client-java](https://github.com/CIRFMF/ksef-client-java)) i obsługuje podpis
 **XAdES**.
 
+> **Gotowe pliki JAR:** [wydanie v2.0.0](https://github.com/Hadron4biz/xet-ksef-java-client/releases/tag/v2.0.0)
+> – instalacja bez budowania, zob. [punkt 5](#5-instalacja-na-serwerze-odoo). Budowanie ze źródeł
+> (punkty 3–4) jest potrzebne tylko przy zmianach w kodzie.
+>
 > **Gałąź `2.0`** – wydanie dla KSeF 2.0. Trwają prace nad pełną zgodnością z modułem
 > i wzmocnieniem bezpieczeństwa (zob. [Stan projektu](#7-stan-projektu)).
 
@@ -100,6 +104,28 @@ moduł (Python) także przy backendzie Java – klient Java nie ma do tego plik�
 
 ## 5. Instalacja na serwerze Odoo
 
+### Gotowe pliki JAR (zalecane)
+
+Pliki JAR każdego wydania są na stronie
+[Releases](https://github.com/Hadron4biz/xet-ksef-java-client/releases) – do uruchomienia wystarczy
+Java 17 lub nowsza (JRE, bez JDK i Gradle):
+
+	sudo apt install -y openjdk-17-jre-headless
+	W=https://github.com/Hadron4biz/xet-ksef-java-client/releases/download/v2.0.0
+	mkdir ksef-jar && cd ksef-jar
+	for f in auth open-session send-invoice close-session check-status get-received-invoices; do
+		curl -fLO "$W/ksef-$f.jar"
+	done
+	curl -fLO "$W/SHA256SUMS"
+	sha256sum -c --ignore-missing SHA256SUMS
+
+Każdy plik musi mieć wynik `OK`. Potem zainstaluj je poleceniami poniżej, podając zamiast
+`build/libs/ksef-*.jar` pobrane pliki (`ksef-*.jar` w bieżącym katalogu).
+
+`ksef-auth-legacy.jar` (testy ręczne z pliku YAML) nie jest potrzebny do pracy z Odoo.
+
+### Katalog i uprawnienia
+
 Domyślny katalog, w którym moduł szuka plików JAR, to `/opt/ksef/client/` (pole **Ścieżka do
 plików JAR** w providerze). Odoo musi mieć prawo odczytu, ale **nie zapisu** – inaczej proces Odoo
 (albo każdy, kto przejmie konto `odoo`) mógłby podmienić uruchamiane pliki:
@@ -114,13 +140,31 @@ Sprawdzenie:
 
 Nie ustawiaj uprawnień `777` ani właściciela `odoo` dla tego katalogu.
 
+### Aktualizacja
+
+Pobierz pliki nowego wydania (sprawdź sumy) i zainstaluj je tym samym poleceniem `install` –
+nadpisze poprzednie. Restart Odoo nie jest potrzebny: moduł uruchamia plik JAR od nowa przy każdej
+operacji. Nie wysyłaj faktur w trakcie podmiany plików.
+
+### Sprawdzenie w Odoo
+
+1. W providerze KSeF ustaw **KSeF API Backend** = **Java Client**, środowisko **testowe**,
+   **Ścieżka do plików JAR** = `/opt/ksef/client/`.
+2. Wyślij do KSeF testową fakturę.
+3. W logu serwera Odoo powinny pojawić się kolejno: `Auth successful`, `Open session success`,
+   `Invoice sent`, `close_session completed successfully`, a na fakturze – numer KSeF i UPO.
+
+Błędy uruchomienia Javy (brak pliku, uprawnienia, pamięć) moduł zapisuje w logu komunikacji
+i w logu serwera z przyczyną – zob. [punkt 8](#8-rozwiązywanie-problemów).
+
 ### Limit pamięci workerów Odoo
 
 Moduł uruchamia Javę z opcjami `-Xmx2g -Xms512m -XX:MaxMetaspaceSize=512m`. Gdy Odoo działa
 z workerami (`workers > 0`), proces Java dziedziczy limit pamięci wirtualnej workera
-(`limit_memory_hard`, domyślnie 2,5 GB) – to za mało, JVM nie startuje. Objaw w logu Odoo:
+(`limit_memory_hard`, domyślnie 2,5 GB) – to za mało, JVM nie startuje. Objaw w logu Odoo
+(moduł od wersji 2.17 podaje przyczynę z JVM, wcześniejsze – „No error message”):
 
-	[KSeF] Operation failed: Java process error (exit 1): No error message
+	[KSeF] Operation failed: Java process error (exit 1): … Could not reserve enough space …
 
 Ustaw w konfiguracji Odoo co najmniej:
 
@@ -172,7 +216,8 @@ Znane rozbieżności i prace w toku:
 | `JAR file not found` w Odoo | Sprawdź pole **Ścieżka do plików JAR** i nazwy plików (punkt 4). |
 | `Permission denied` w Odoo | Katalog `750`, pliki `640`, grupa `odoo` (punkt 5). |
 | `Java not found` w Odoo | `sudo -u odoo java -version`. |
-| `Java process error (exit 1): No error message` w Odoo | Za niski `limit_memory_hard` przy workerach (punkt 5). |
+| `Java process error (exit 1): … Could not reserve enough space` (starsze wersje modułu: `No error message`) | Za niski `limit_memory_hard` przy workerach (punkt 5). |
+| `sha256sum: … FAILED` przy pobieraniu | Plik uszkodzony lub niekompletny – pobierz ponownie; nie instaluj pliku z błędną sumą. |
 
 ## Licencja i kontakt
 
