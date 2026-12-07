@@ -3,44 +3,177 @@
 Klient Java do komunikacji z **Krajowym Systemem e-Faktur (KSeF 2.0)** dla modułu Odoo
 **XET Base** ([`hfb_xmlmap_exporter`](https://github.com/Hadron4biz/hfb_xmlmap_exporter)).
 
-> **Status: w przygotowaniu.** Kod źródłowy i pełna instrukcja zostaną opublikowane
-> w tym repozytorium po uporządkowaniu projektu.
+Klient to zestaw plików JAR uruchamianych przez moduł jako osobne procesy. Każdy JAR wykonuje
+jedną operację KSeF (uwierzytelnienie, sesja, wysyłka faktury, status, pobieranie faktur zakupowych).
+Klient korzysta z oficjalnego SDK Ministerstwa Finansów
+([CIRFMF/ksef-client-java](https://github.com/CIRFMF/ksef-client-java)) i obsługuje podpis
+**XAdES**.
 
-## Do czego służy
+> **Gałąź `2.0`** – wydanie dla KSeF 2.0. Trwają prace nad pełną zgodnością z modułem
+> i wzmocnieniem bezpieczeństwa (zob. [Stan projektu](#7-stan-projektu)).
 
-Moduł XET Base może komunikować się z API KSeF na dwa sposoby (pole **KSeF API Backend**
+## Spis treści
+
+1. [Kiedy potrzebny jest klient Java](#1-kiedy-potrzebny-jest-klient-java)
+2. [Wymagania](#2-wymagania)
+3. [Budowanie SDK Ministerstwa Finansów](#3-budowanie-sdk-ministerstwa-finansów)
+4. [Budowanie klienta](#4-budowanie-klienta)
+5. [Instalacja na serwerze Odoo](#5-instalacja-na-serwerze-odoo)
+6. [Współpraca z modułem](#6-współpraca-z-modułem)
+7. [Stan projektu](#7-stan-projektu)
+8. [Rozwiązywanie problemów](#8-rozwiązywanie-problemów)
+
+---
+
+## 1. Kiedy potrzebny jest klient Java
+
+Moduł XET Base komunikuje się z KSeF na jeden z dwóch sposobów (pole **KSeF API Backend**
 w konfiguracji providera):
 
-- **Java Client** – pliki JAR z tego projektu, zbudowane na bazie oficjalnego SDK
-  Ministerstwa Finansów ([CIRFMF/ksef-client-java](https://github.com/CIRFMF/ksef-client-java)),
-  z pełną obsługą podpisu **XAdES**,
-- **Python HTTP Client** – klient wbudowany w moduł, bez zależności od Javy.
+- **Java Client** – pliki JAR z tego projektu,
+- **Python HTTP Client** – klient wbudowany w moduł, bez Javy.
 
-Backend Java obsługuje podpis XAdES dokumentów w komunikacji z KSeF drugim certyfikatem
-(SIGN), zarejestrowanym w KSeF. Podpis XAdES jest dostępny w Javie i .NET, nie w Pythonie.
-Obecnie KSeF nie wymaga tego podpisu, ale wymóg może wrócić.
+Backend Java obsługuje podpis XAdES dokumentów w komunikacji z KSeF drugim certyfikatem (SIGN),
+zarejestrowanym w KSeF. Podpis XAdES jest dostępny w Javie i .NET, nie w Pythonie. Obecnie KSeF
+nie wymaga tego podpisu, ale wymóg może wrócić – wtedy backend Java będzie jedyną działającą drogą.
 
-## Współpraca z modułem
+## 2. Wymagania
 
-| Element | Wartość |
+| Do czego | Co |
 |---|---|
-| Java | JDK/JRE 17 dostępna dla użytkownika systemowego Odoo |
-| Katalog z plikami JAR | pole **Ścieżka do plików JAR** w providerze, domyślnie `/opt/ksef/client/` |
-| Wywołanie | `java -jar <plik>.jar --json-input -out stdout` – dane wejściowe jako JSON na standardowym wejściu, wynik jako JSON na standardowym wyjściu |
+| Budowanie SDK MF | JDK 21 (SDK używa toolchain Java 21, kod wynikowy zgodny z Javą 11) |
+| Budowanie klienta | JDK 17 (toolchain Java 17) |
+| Uruchamianie (serwer Odoo) | Java 17 lub nowsza dla użytkownika systemowego Odoo |
+| Gradle | nie instaluj – oba projekty mają `gradlew`, który pobiera właściwą wersję (8.x). Gradle z pakietów Ubuntu (4.4) jest za stary. |
+| Sieć przy budowaniu | dostęp do `github.com`, `services.gradle.org`, `repo1.maven.org` |
 
-| Plik JAR | Operacja w module |
+Debian / Ubuntu:
+
+	sudo apt install -y openjdk-17-jdk-headless openjdk-21-jdk-headless git
+
+Gradle sam znajduje zainstalowane JDK potrzebne dla danego toolchain.
+
+## 3. Budowanie SDK Ministerstwa Finansów
+
+SDK `pl.akmf.ksef-sdk:ksef-client` jest publikowane tylko w GitHub Packages, które wymagają tokenu
+GitHub nawet dla pakietów publicznych. Kod SDK jest publiczny, więc najprościej zbudować je ze
+źródeł i zainstalować w lokalnym repozytorium Maven (`~/.m2`) – bez tokenu:
+
+	git clone --depth 1 --branch v3.0.8 https://github.com/CIRFMF/ksef-client-java.git
+	cd ksef-client-java
+	./gradlew :ksef-client:publishToMavenLocal -x test
+
+Klient szuka SDK najpierw w `~/.m2` (`mavenLocal()` w `build.gradle.kts`). Wersja SDK jest
+ustawiona w `build.gradle.kts` (`ksef-client:3.0.8`) – przy zmianie wersji zbuduj SDK z tym samym
+tagiem.
+
+Alternatywa: GitHub Packages. W `~/.gradle/gradle.properties` (poza repozytorium):
+
+	gpr.user=<login GitHub>
+	gpr.key=<token GitHub z uprawnieniem read:packages>
+
+## 4. Budowanie klienta
+
+	git clone --branch 2.0 https://github.com/Hadron4biz/xet-ksef-java-client.git
+	cd xet-ksef-java-client
+	./gradlew build
+
+Pliki JAR powstają w `build/libs/`:
+
+| Plik JAR | Zadanie Gradle | Klasa | Operacja w module |
+|---|---|---|---|
+| `ksef-auth.jar` | `fatJar` | `pl.ksef.auth.Main` | `auth` |
+| `ksef-open-session.jar` | `fatJarOpenSession` | `pl.ksef.session.Session` | `open_session` |
+| `ksef-send-invoice.jar` | `fatJarSendInvoice` | `pl.ksef.invoice.Invoice` | `send_invoice` |
+| `ksef-close-session.jar` | `fatJarCloseSession` | `pl.ksef.session.SessionClose` | `close_session` |
+| `ksef-check-status.jar` | `fatJarCheckSessionStatus` | `pl.ksef.session.CheckSessionStatus` | `check_status` |
+| `ksef-get-received-invoices.jar` | `fatJarGetReceivedInvoices` | `pl.ksef.invoice.GetReceivedInvoices` | `import_list`, `import_invoice`, `import_invoices` |
+| `ksef-auth-legacy.jar` | `fatJarLegacy` | `pl.ksef.auth.MainLegacy` | uwierzytelnienie z pliku YAML (testy ręczne) |
+
+Komunikaty diagnostyczne (standardowe wyjście błędów) nie zawierają tokenów, kluczy ani treści
+faktur – moduł zapisuje je w logu komunikacji.
+
+Każdy plik JAR zawiera wszystkie zależności („fat JAR”) i nie wymaga dodatkowych bibliotek.
+
+Pobranie UPO (`download_upo`) i odtworzenie faktury zakupowej (`restore_invoice`) wykonuje sam
+moduł (Python) także przy backendzie Java – klient Java nie ma do tego plików JAR.
+
+## 5. Instalacja na serwerze Odoo
+
+Domyślny katalog, w którym moduł szuka plików JAR, to `/opt/ksef/client/` (pole **Ścieżka do
+plików JAR** w providerze). Odoo musi mieć prawo odczytu, ale **nie zapisu** – inaczej proces Odoo
+(albo każdy, kto przejmie konto `odoo`) mógłby podmienić uruchamiane pliki:
+
+	sudo install -d -o root -g odoo -m 750 /opt/ksef/client
+	sudo install -o root -g odoo -m 640 build/libs/ksef-*.jar /opt/ksef/client/
+
+Sprawdzenie:
+
+	sudo -u odoo java -version
+	sudo -u odoo ls -l /opt/ksef/client/
+
+Nie ustawiaj uprawnień `777` ani właściciela `odoo` dla tego katalogu.
+
+### Limit pamięci workerów Odoo
+
+Moduł uruchamia Javę z opcjami `-Xmx2g -Xms512m -XX:MaxMetaspaceSize=512m`. Gdy Odoo działa
+z workerami (`workers > 0`), proces Java dziedziczy limit pamięci wirtualnej workera
+(`limit_memory_hard`, domyślnie 2,5 GB) – to za mało, JVM nie startuje. Objaw w logu Odoo:
+
+	[KSeF] Operation failed: Java process error (exit 1): No error message
+
+Ustaw w konfiguracji Odoo co najmniej:
+
+	limit_memory_hard = 6442450944
+	limit_memory_soft = 5368709120
+
+i zrestartuj Odoo. Bez workerów (`workers = 0`) limit nie dotyczy procesów Java.
+
+## 6. Współpraca z modułem
+
+Moduł uruchamia każdy plik JAR jako osobny proces:
+
+	java -Xmx2g -Xms512m -XX:MaxMetaspaceSize=512m -XX:+UseSerialGC -jar <plik>.jar [--json-input -out stdout]
+
+- dane wejściowe (konfiguracja, certyfikaty, tokeny, faktura) – JSON na **standardowym wejściu**,
+- wynik – JSON na **standardowym wyjściu**,
+- komunikaty diagnostyczne – standardowe wyjście błędów,
+- `ksef-check-status.jar`: gdy sesja ma odrzucone faktury (`failedInvoiceCount > 0`), wynik zawiera
+  `data.failedInvoices` – numer faktury, numer referencyjny, kod i opis statusu (np. 440
+  „Duplikat faktury”) oraz szczegóły; `statusDescription` sesji pochodzi z odpowiedzi KSeF,
+- argumenty `--json-input -out stdout` moduł dodaje dla wszystkich plików z wyjątkiem
+  `ksef-send-invoice.jar`.
+
+Plik konfiguracyjny YAML nie jest potrzebny do pracy z Odoo – służy tylko do ręcznych testów
+(`ksef-auth-legacy.jar -c <plik.yml>`). Jeżeli go używasz, trzymaj go poza repozytorium,
+z uprawnieniami `600`, bez prawdziwych haseł w historii gita.
+
+Konfiguracja po stronie Odoo (certyfikaty AUTH i SIGN, klucz publiczny MF, backend) – zob.
+[JAVA-CLIENT.md](https://github.com/Hadron4biz/hfb_xmlmap_exporter/blob/20.0/hfb_xmlmap_exporter/JAVA-CLIENT.md)
+w repozytorium modułu.
+
+## 7. Stan projektu
+
+Znane rozbieżności i prace w toku:
+
+- Klucz AES sesji i wektor IV są przekazywane między operacjami w kontekście sesji (pole
+  `encryptionDebug`), który moduł przechowuje w bazie – do przeglądu w kolejnych wersjach.
+- Testy kontraktu (`tests/kontrakt.sh`) sprawdzają obsługę błędnych danych, klucz MF w obu
+  postaciach (`open-session`) i `check-status` z atrapą KSeF (`tests/atrapa_ksef.py`, tylko
+  127.0.0.1). Pozostałe ścieżki z połączeniem do KSeF – test na środowisku testowym KSeF.
+
+## 8. Rozwiązywanie problemów
+
+| Problem | Rozwiązanie |
 |---|---|
-| `ksef-auth.jar` | uwierzytelnienie |
-| `ksef-open-session.jar` | otwarcie sesji |
-| `ksef-send-invoice.jar` | wysyłka faktury |
-| `ksef-close-session.jar` | zamknięcie sesji |
-| `ksef-check-status.jar` | status sesji / faktury |
-| `ksef-download-upo.jar` | pobranie UPO |
-| `ksef-get-received-invoices.jar` | lista i pobieranie faktur zakupowych |
+| `Could not find pl.akmf.ksef-sdk:ksef-client` | Zbuduj SDK (punkt 3) albo ustaw `gpr.user` / `gpr.key`. |
+| `Cannot find a Java installation … languageVersion=21` (SDK) lub `=17` (klient) | Zainstaluj brakujące JDK (punkt 2). |
+| `Unsupported class file major version` przy budowaniu | Uruchamiasz Gradle na zbyt nowej Javie – użyj `./gradlew` i JDK 17/21. |
+| `JAR file not found` w Odoo | Sprawdź pole **Ścieżka do plików JAR** i nazwy plików (punkt 4). |
+| `Permission denied` w Odoo | Katalog `750`, pliki `640`, grupa `odoo` (punkt 5). |
+| `Java not found` w Odoo | `sudo -u odoo java -version`. |
+| `Java process error (exit 1): No error message` w Odoo | Za niski `limit_memory_hard` przy workerach (punkt 5). |
 
-Szczegóły po stronie modułu: [JAVA-CLIENT.md](https://github.com/Hadron4biz/hfb_xmlmap_exporter/blob/20.0/hfb_xmlmap_exporter/JAVA-CLIENT.md).
+## Licencja i kontakt
 
-## Kontakt
-
-Hadron for Business sp. z o.o. · [ksef.odoo.com](https://ksef.odoo.com/) ·
-info@hadronforbusiness.com
+Hadron for Business sp. z o.o. · [ksef.odoo.com](https://ksef.odoo.com/) · info@hadronforbusiness.com

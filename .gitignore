@@ -1,0 +1,24 @@
+# Wyniki budowania
+build/
+.gradle/
+*.class
+out/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Dane robocze z KSeF – NIGDY do repozytorium (tokeny, klucze AES, faktury, UPO)
+*.json
+!src/**/*.json
+*.yml
+*.yaml
+*.p12
+*.pfx
+*.pem
+*.key
+*.xml
+!src/**/*.xml
+encryption_data*.txt
+invoices*/
