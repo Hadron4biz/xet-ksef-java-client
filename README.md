@@ -221,4 +221,8 @@ Znane rozbieżności i prace w toku:
 
 ## Licencja i kontakt
 
-Hadron for Business sp. z o.o. · [ksef.odoo.com](https://ksef.odoo.com/) · info@hadronforbusiness.com
+Klient jest udostępniany na licencji **GNU AGPL-3.0** (plik [LICENSE](LICENSE)), tak jak moduł XET Base.
+Pliki JAR zawierają biblioteki zewnętrzne na ich własnych licencjach (MIT, LGPL-2.1, Apache-2.0,
+BSD), w tym SDK Ministerstwa Finansów na licencji MIT – wykaz w pliku [NOTICE](NOTICE).
+
+Copyright (C) 2025-2026 Hadron for Business sp. z o.o. · [ksef.odoo.com](https://ksef.odoo.com/) · info@hadronforbusiness.com

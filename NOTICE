@@ -1,0 +1,36 @@
+xet-ksef-java-client – klient Java KSeF 2.0 dla modułu Odoo XET Base (hfb_xmlmap_exporter)
+Copyright (C) 2025-2026 Hadron for Business sp. z o.o.
+
+This program is free software: you can redistribute it and/or modify it under the terms
+of the GNU Affero General Public License as published by the Free Software Foundation,
+version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+See the GNU Affero General Public License for more details (file LICENSE).
+
+-------------------------------------------------------------------------------------------
+Third-party components
+
+The runnable JAR files (fat JARs) include the following libraries. Each remains under its
+own license; license and notice files of the components are kept inside the JAR files
+(META-INF/). The licenses listed below are compatible with AGPL-3.0.
+
+  KSeF SDK (pl.akmf.ksef-sdk:ksef-client)          MIT              Ministerstwo Finansów
+      https://github.com/CIRFMF/ksef-client-java
+  DSS – Digital Signature Service (eu.europa.ec.joinup.sd-dss)   LGPL-2.1   European Commission
+  Bouncy Castle (org.bouncycastle)                  MIT (Bouncy Castle Licence)
+  Apache Santuario xmlsec (org.apache.santuario)    Apache-2.0
+  Apache Commons Lang3, Collections4, Codec, IO     Apache-2.0
+  Jackson (com.fasterxml.jackson)                   Apache-2.0
+  Woodstox (com.fasterxml.woodstox)                 Apache-2.0
+  Stax2 API (org.codehaus.woodstox)                 BSD-2-Clause
+  SnakeYAML (org.yaml)                              Apache-2.0
+  JCommander (com.beust)                            Apache-2.0
+  ZXing (com.google.zxing)                          Apache-2.0
+  jai-imageio-core (com.github.jai-imageio)         BSD-3-Clause
+  Jakarta XML Binding, Jakarta Activation, Angus Activation,
+  JAXB Runtime, istack commons, TXW2                EDL-1.0 (BSD-3-Clause)
+  MSV xsdlib (net.java.dev.msv)                     BSD-3-Clause
+  ISO RELAX (com.sun.xml.bind.jaxb)                 MIT
+  SLF4J API, SLF4J NOP (org.slf4j)                  MIT
