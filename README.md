@@ -6,8 +6,8 @@ Klient Java do komunikacji z **Krajowym Systemem e-Faktur (KSeF 2.0)** dla modu�
 Klient to zestaw plików JAR uruchamianych przez moduł jako osobne procesy. Każdy JAR wykonuje
 jedną operację KSeF (uwierzytelnienie, sesja, wysyłka faktury, status, pobieranie faktur zakupowych).
 Klient korzysta z oficjalnego SDK Ministerstwa Finansów
-([CIRFMF/ksef-client-java](https://github.com/CIRFMF/ksef-client-java)) i obsługuje podpis
-**XAdES**.
+([CIRFMF/ksef-client-java](https://github.com/CIRFMF/ksef-client-java)); uwierzytelnia się w KSeF
+podpisem **XAdES** certyfikatem AUTH.
 
 > **Gotowe pliki JAR:** [wydanie v2.0.0](https://github.com/Hadron4biz/xet-ksef-java-client/releases/tag/v2.0.0)
 > – instalacja bez budowania, zob. [punkt 5](#5-instalacja-na-serwerze-odoo). Budowanie ze źródeł
@@ -37,9 +37,13 @@ w konfiguracji providera):
 - **Java Client** – pliki JAR z tego projektu,
 - **Python HTTP Client** – klient wbudowany w moduł, bez Javy.
 
-Backend Java obsługuje podpis XAdES dokumentów w komunikacji z KSeF drugim certyfikatem (SIGN),
-zarejestrowanym w KSeF. Podpis XAdES jest dostępny w Javie i .NET, nie w Pythonie. Obecnie KSeF
-nie wymaga tego podpisu, ale wymóg może wrócić – wtedy backend Java będzie jedyną działającą drogą.
+Oba backendy uwierzytelniają się w KSeF tak samo – podpisem XAdES certyfikatem **AUTH**. Klient Java
+to druga, niezależna implementacja komunikacji z KSeF, zbudowana na oficjalnym SDK MF: zmiany API
+przychodzą z nowymi wersjami SDK, a SDK zawiera też generowanie kodu QR II dla faktur wystawianych
+w trybie offline (certyfikat KSeF typu `Offline`; klient i moduł jeszcze tego trybu nie obsługują).
+
+Certyfikat **SIGN** jest obecnie nieużywany: moduł przekazuje go w danych wejściowych, ale żadna
+operacja klienta go nie odczytuje. KSeF 2.0 nie przewiduje podpisywania dokumentów drugim certyfikatem.
 
 ## 2. Wymagania
 
@@ -192,7 +196,7 @@ Plik konfiguracyjny YAML nie jest potrzebny do pracy z Odoo – służy tylko do
 (`ksef-auth-legacy.jar -c <plik.yml>`). Jeżeli go używasz, trzymaj go poza repozytorium,
 z uprawnieniami `600`, bez prawdziwych haseł w historii gita.
 
-Konfiguracja po stronie Odoo (certyfikaty AUTH i SIGN, klucz publiczny MF, backend) – zob.
+Konfiguracja po stronie Odoo (certyfikat AUTH, klucz publiczny MF, backend; SIGN nieużywany) – zob.
 [JAVA-CLIENT.md](https://github.com/Hadron4biz/hfb_xmlmap_exporter/blob/20.0/hfb_xmlmap_exporter/JAVA-CLIENT.md)
 w repozytorium modułu.
 
