@@ -163,19 +163,18 @@ i w logu serwera z przyczyną – zob. [punkt 8](#8-rozwiązywanie-problemów).
 
 ### Limit pamięci workerów Odoo
 
-Moduł uruchamia Javę z opcjami `-Xmx2g -Xms512m -XX:MaxMetaspaceSize=512m`. Gdy Odoo działa
-z workerami (`workers > 0`), proces Java dziedziczy limit pamięci wirtualnej workera
-(`limit_memory_hard`, domyślnie 2,5 GB) – to za mało, JVM nie startuje. Objaw w logu Odoo
-(moduł od wersji 2.17 podaje przyczynę z JVM, wcześniejsze – „No error message”):
+Moduł uruchamia Javę z opcjami `-Xmx2g -Xms512m -XX:MaxMetaspaceSize=512m`. Od XET Base **2.25**
+proces Java nie dziedziczy limitu pamięci workera Odoo (`limit_memory_hard`) – nic nie trzeba
+ustawiać. Obowiązuje tylko twardy limit ustawiony w systemie (np. `LimitAS=` w usłudze systemd,
+`ulimit -H -v`): brak albo co najmniej 6 GB.
+
+W XET Base **przed 2.25**, przy pracy z workerami (`workers > 0`), proces Java dziedziczył limit
+workera (domyślnie 2,5 GB) i JVM nie startowała. Objaw w logu Odoo:
 
 	[KSeF] Operation failed: Java process error (exit 1): … Could not reserve enough space …
 
-Ustaw w konfiguracji Odoo co najmniej:
-
-	limit_memory_hard = 6442450944
-	limit_memory_soft = 5368709120
-
-i zrestartuj Odoo. Bez workerów (`workers = 0`) limit nie dotyczy procesów Java.
+Rozwiązanie: aktualizacja XET Base do 2.25 albo w konfiguracji Odoo `limit_memory_hard = 6442450944`
+i `limit_memory_soft = 5368709120`, a potem restart Odoo.
 
 ## 6. Współpraca z modułem
 
